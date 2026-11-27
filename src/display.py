@@ -1,7 +1,9 @@
 import pygame
 import threading
-import sys
+import os
 from datetime import datetime, timezone, timedelta
+
+ENV = os.environ.get("ENVIRONMENT", "development").lower()
 
 class LCDDisplay:
     def __init__(self, width=None, height=None):
@@ -16,16 +18,24 @@ class LCDDisplay:
         self.thread.start()
 
     def _run_display_loop(self):
+        if "DISPLAY" not in os.environ and "WAYLAND_DISPLAY" not in os.environ:
+            os.environ["SDL_VIDEODRIVER"] = "dummy"
+            print("No screen detected. Running Pygame in headless testing mode.")
+            
         pygame.init()
-        
-        # Auto-detect screen resolution and use fullscreen mode
-        if self.width is None or self.height is None:
-            info = pygame.display.Info()
-            self.width = info.current_w
-            self.height = info.current_h
-        
-        # Create fullscreen display
-        screen = pygame.display.set_mode((self.width, self.height), pygame.FULLSCREEN)
+        if ENV == "production":
+            # Production: Force borderless fullscreen and hardware-scale to fit the HDMI display
+            screen = pygame.display.set_mode(
+                (self.width, self.height), 
+                pygame.FULLSCREEN | pygame.SCALED
+            )
+            # Hide the mouse cursor on the dedicated dashboard screen
+            pygame.mouse.set_visible(False)
+        else:
+            # Development: Open a standard window frame on your laptop or testing environment
+            screen = pygame.display.set_mode((self.width, self.height))
+            pygame.mouse.set_visible(True)
+
         pygame.display.set_caption("LTA Transit Live Dashboard")
         pygame.mouse.set_visible(False)  # Hide mouse cursor for kiosk mode
         clock = pygame.time.Clock()
